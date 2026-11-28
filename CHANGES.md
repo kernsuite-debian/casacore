@@ -1,3 +1,59 @@
+# 3.8.2 (29 September 2026)
+
+## General
+
+- Methods in `casacore::String` that are not compatible with `std::string` have been deprecated and will be removed in the next casacore release: #1495
+- The Fallible class has been deprecated in favour of std::optional: #1506
+- Macros that depend on the name of the casacore::String class have been rewritten using generic functions: #1501, #1510, #1511, #1512
+- Casacore code is now formatted using clang-format.
+- The CountedPtr class has been removed and replaced by std::shared_ptr.
+- Unit tests can now be run as root inside a Docker container: #1526
+- The default C++ standard is now C++20: #1486
+- Fixed operator!= in `LCLattice` causing problems in C++20 mode: #1525
+- Fixed various compiler warnings: #1507, #1532
+- Fixed handling of the IAU2000 APP frame bias, which caused slightly inaccurate JNAT–APP and J2000–APP conversions: #1464
+- Updated the Measures URL to the latest recommended path.
+- Use `READLINE_INCLUDE_DIRS` to fix build failures on certain systems: #1487
+
+# 3.8.1 (24 June 2026)
+
+## General
+
+- Fix performance regression - avoid/defer construction of instances in MCFrame: #1454
+- Cleanup and improvement of AlwaysAssert and DebugAssert: #1467
+- Clean up the Block class and deprecate the PtrBlock class: #1471
+- Remove Block::prohibitChangingAllocator() and Block::permitChangingAllocator() as they were not used.
+- Switch to new EOP files for Measures: #1476
+
+## Storage manager related
+
+- Fix read/write of array Adios2StMan columns by rows
+- Added write-after-read mode in Sisco: #1463
+- Fixes in StokesIStMan: #1469
+- Added a Sisco Stokes I mode: #1470
+- Build Sisco by default: #1481, #1483.
+  Note: this requires a compiler that supports C++20, and libdeflate >= 1.19.
+
+# 3.8.0
+
+## General
+
+- Updates for compatibility with more recent compiler versions: #1418, #1419, #1435
+- Updates related to measures data tarball: #1413, #1429, #1411
+- Improvements to thread safety, particularly in Measures: #1421, #1422, #1423,  #1425, #1426, #1430, #1424, #1431
+- Improvements to MSConcat: #1433, #1443
+- Fix math within FFTServer for non-integer shifts: #1282
+- Avoid overflow in LatticeStatistics: #1441
+- Various small improvements: #1428, #1437, #1444, #1445, #1412
+
+## Storage manager related
+
+- Fix an indexing bug in DataManInfo::removeDminfoColumns: #1410
+- Allow MPI data updates to tiled column data: #1308
+- New storage manager named Sisco for (simulated) data without noise: #1436, #1438, #1439, #1446, #1447
+- Improve metadata compression: #1409
+
+
 # 3.7.1
 
 - Fix an issue in 'Stokes I Storage manager' when used on boolean columns (flag column): #1407
@@ -12,7 +68,7 @@
 - Improvements to FITS-IDI / MSFits conversions #1370, #1373, #1384, #1386
 - Switch to C++17 and use some of its features #1346
 
-# # General
+## General
 - Solved various issues with newer compilers and boost versions #1365, #1374, #1377, #1379, #1401
 - Fixed memory issues #1391, #1402
 - Build system improvements #1368, #1357, #1375, #1376

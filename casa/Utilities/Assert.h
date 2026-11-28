@@ -1,27 +1,27 @@
-//# Assert.h: Throw exceptions when Assertions fail.
-//# Copyright (C) 1993,1994,1995,1999,2000,2002
-//# Associated Universities, Inc. Washington DC, USA.
-//# 
-//# This library is free software; you can redistribute it and/or modify it
-//# under the terms of the GNU Library General Public License as published by
-//# the Free Software Foundation; either version 2 of the License, or (at your
-//# option) any later version.
-//# 
-//# This library is distributed in the hope that it will be useful, but WITHOUT
-//# ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
-//# FITNESS FOR A PARTICULAR PURPOSE.  See the GNU Library General Public
-//# License for more details.
-//# 
-//# You should have received a copy of the GNU Library General Public License
-//# along with this library; if not, write to the Free Software Foundation,
-//# Inc., 675 Massachusetts Ave, Cambridge, MA 02139, USA.
-//# 
-//# Correspondence concerning AIPS++ should be addressed as follows:
-//#        Internet email: casa-feedback@nrao.edu.
-//#        Postal address: AIPS++ Project Office
-//#                        National Radio Astronomy Observatory
-//#                        520 Edgemont Road
-//#                        Charlottesville, VA 22903-2475 USA
+// # Assert.h: Throw exceptions when Assertions fail.
+// # Copyright (C) 1993,1994,1995,1999,2000,2002
+// # Associated Universities, Inc. Washington DC, USA.
+// #
+// # This library is free software; you can redistribute it and/or modify it
+// # under the terms of the GNU Library General Public License as published by
+// # the Free Software Foundation; either version 2 of the License, or (at your
+// # option) any later version.
+// #
+// # This library is distributed in the hope that it will be useful, but WITHOUT
+// # ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+// # FITNESS FOR A PARTICULAR PURPOSE.  See the GNU Library General Public
+// # License for more details.
+// #
+// # You should have received a copy of the GNU Library General Public License
+// # along with this library; if not, write to the Free Software Foundation,
+// # Inc., 675 Massachusetts Ave, Cambridge, MA 02139, USA.
+// #
+// # Correspondence concerning AIPS++ should be addressed as follows:
+// #        Internet email: casa-feedback@nrao.edu.
+// #        Postal address: AIPS++ Project Office
+// #                        National Radio Astronomy Observatory
+// #                        520 Edgemont Road
+// #                        Charlottesville, VA 22903-2475 USA
 
 #ifndef CASA_ASSERT_H
 #define CASA_ASSERT_H
@@ -29,10 +29,9 @@
 #include <casacore/casa/aips.h>
 #include <casacore/casa/Exceptions/Error.h>
 
+namespace casacore {  // # NAMESPACE CASACORE - BEGIN
 
-namespace casacore { //# NAMESPACE CASACORE - BEGIN
-
-// <summary>Utility class for Assert macros.</summary>
+// <summary>Utility function for Assert macros.</summary>
 // <use visibility=export>
 // <reviewed reviewer="Friso Olnon" date="1995/03/13" tests="" demos="">
 // </reviewed>
@@ -42,42 +41,36 @@ namespace casacore { //# NAMESPACE CASACORE - BEGIN
 // </prerequisite>
 
 // <etymology>
-// Templated class <src>assert_</src> is the basis for the macros
-// <src>DebugAssertExit</src>, <src>DebugAssert</src>, 
-// <src>AlwaysAssertExit</src>, and <src>AlwaysAssert</src> which 
+// Templated function <src>assert_</src> is the basis for the macros
+// <src>DebugAssertExit</src>, <src>DebugAssert</src>,
+// <src>AlwaysAssertExit</src>, and <src>AlwaysAssert</src> which
 // form the "public interface" to the Assertion mechanism.
 // </etymology>
 
 // <synopsis>
-// The present Assertion mechanism uses the exception 
-// handling mechanism to throw the errors when an Assertion 
+// The present Assertion mechanism uses the exception
+// handling mechanism to throw the errors when an Assertion
 // fails. It can be used in two ways:
 // <dl>
 //  <dt> <src>DebugAssertExit(expr)</src>
 //  <dt> <src>AlwaysAssertExit(expr)</src>
-//  <dd> cause the program to abort if <src>expr</src> evaluates to a
-//       null value.  This form is intended for the <em>end users</em>
+//  <dd> cause the program to abort if <src>expr</src> evaluates to false.
+//       This form is intended for the <em>end users</em>
 //       because presumabily at their level there is no way to recover
 //       from errors.
 //  <dt> <src>DebugAssert(expr, exception)</src>
 //  <dt> <src>AlwaysAssert(expr, exception)</src>
-//  <dd> throw the specified exception if the <src>expr</src> is
-//       null. This form is designed to be used by <em>library 
+//  <dd> throw the specified exception if the <src>expr</src> is false.
+//       This form is designed to be used by <em>library
 //       elements</em> because it actually raises an exception which
 //       can be later caught in the regular way.
 // </dl>
 //
-// <note role=tip> <src>DebugAssertExit</src> and 
+// <note role=tip> <src>DebugAssertExit</src> and
 // <src>DebugAssert</src> are only invoked in
 // debug mode (i.e. when <src>AIPS_DEBUG</src> is defined); otherwise
-//  they preprocess to null statements. <src>AlwaysAssertExit</src> 
+//  they preprocess to null statements. <src>AlwaysAssertExit</src>
 // and <src>AlwaysAssert</src> are always invoked.
-// </note>
-//
-// <note role=tip> Class <src>assert_</src> is internal to the
-// Assertion mechanism and should be undocumented. However,
-// documenting the class is the only way to document this mechanism,
-// which for the rest consists of preprocessor macros.
 // </note>
 //
 // </synopsis>
@@ -105,7 +98,7 @@ namespace casacore { //# NAMESPACE CASACORE - BEGIN
 // DebugAssert(ok(), AipsError);  // include aips/Assert.h in your .cc file
 // </srcblock>
 //
-// The second argument is the exception you want to throw. 
+// The second argument is the exception you want to throw.
 // <src>AipsError</src> will always do, although you can throw a
 // more particular one if you want to. This Assertion will not be in
 // production code -- i.e. if <src>AIPS_DEBUG</src> is not defined, the
@@ -123,27 +116,12 @@ namespace casacore { //# NAMESPACE CASACORE - BEGIN
 // new <src>Array<T></src> class).
 // </example>
 
-template<class t> class assert_ {
-public:
-    // <group>
-    assert_(int expr, const char *msg) {
-	if (! expr) throw(t(msg));
-    }
-    assert_(const void *ptr, const char *msg) {
-	if (! ptr) throw(t(msg));
-    }
-    assert_(int expr, const char *msg, const char* file, Int line);
-    assert_(const void *ptr, const char *msg, const char* file, Int line);
-    // </group>
-
-    // A no-op, but it keeps g++ from complaining about "variable not used"
-    // errors
-    void null() {}
-};
+// this templated function is called from Assert macros
+template <typename t>
+void assert_(bool expr, const char* msg, const char* file, int line);
 
 //  These marcos are provided for use instead of simply using the
-//  constructors of <src>assert_</src> to allow addition of line
-//  numbers and file name in the future.
+//  <src>assert_</src> function directly.
 //
 // <src>DebugAssert</src> and <src>AlwaysAssert</src> are designed to
 // be used by library elements because they actually raise an exception
@@ -152,31 +130,31 @@ public:
 // intended to be used by the applications writer, because they cause an
 // <src>exit(0)</src>.
 
-#define AlwaysAssert(expr, exception) \
-    {casacore::assert_<exception > dummy_(expr, "Failed AlwaysAssert " #expr,__FILE__,(casacore::Int)__LINE__); dummy_.null(); }
-#define AlwaysAssertExit(expr) \
-    {casacore::assert_<casacore::AbortError> dummy_(expr, "Unrecoverable AlwaysAssertExit: " #expr,__FILE__,(casacore::Int)__LINE__); dummy_.null();}
+#define AlwaysAssert(expr, exception)                                                             \
+  {                                                                                               \
+    casacore::assert_<exception>(static_cast<bool>(expr), "Failed AlwaysAssert " #expr, __FILE__, \
+                                 static_cast<int>(__LINE__));                                     \
+  }
+#define AlwaysAssertExit(expr)                                                                  \
+  {                                                                                             \
+    casacore::assert_<casacore::AbortError>(static_cast<bool>(expr),                            \
+                                            "Unrecoverable AlwaysAssertExit: " #expr, __FILE__, \
+                                            static_cast<int>(__LINE__));                        \
+  }
 
 #if defined(AIPS_DEBUG)
 
-//# The backslashes below have spaces after them to make the egcs
-//  compiler happy # (otherwise it thinks they are multiline //
-//  comments). If ever uncommented # the spaces should be removed.
-
-// #define DebugAssert(expr, exception)  
-//     (assert_<exception > (expr, "Failed Assertion: " #expr))
-// #define Assert(expr)  
-//     (assert_<AbortError> (expr, "Unrecoverable Assertion: " #expr))
-
-// #define DebugAssert(expr, exception) 
-//     (assert_<exception > (expr, "Failed Assertion: " #expr,__FILE__,(Int)__LINE__))
-// #define Assert(expr) 
-//     (assert_<AbortError> (expr, "Unrecoverable Assertion: " #expr,__FILE__,(Int)__LINE__))
-
-#define DebugAssert(expr, exception) \
-    {casacore::assert_<exception > dummy_(expr, "Failed Assertion: " #expr,__FILE__,(casacore::Int)__LINE__); dummy_.null();}
-#define DebugAssertExit(expr) \
-    {casacore::assert_<casacore::AbortError> dummy_(expr, "Unrecoverable Assertion: " #expr,__FILE__,(casacore::Int)__LINE__); dummy_.null();}
+#define DebugAssert(expr, exception)                                                            \
+  {                                                                                             \
+    casacore::assert_<exception>(static_cast<bool>(expr), "Failed Assertion: " #expr, __FILE__, \
+                                 static_cast<int>(__LINE__));                                   \
+  }
+#define DebugAssertExit(expr)                                                            \
+  {                                                                                      \
+    casacore::assert_<casacore::AbortError>(static_cast<bool>(expr),                     \
+                                            "Unrecoverable Assertion: " #expr, __FILE__, \
+                                            static_cast<int>(__LINE__));                 \
+  }
 
 #else
 
@@ -185,10 +163,9 @@ public:
 
 #endif
 
-
-} //# NAMESPACE CASACORE - END
+}  // namespace casacore
 
 #ifndef CASACORE_NO_AUTO_TEMPLATES
 #include <casacore/casa/Utilities/Assert.tcc>
-#endif //# CASACORE_NO_AUTO_TEMPLATES
+#endif  // # CASACORE_NO_AUTO_TEMPLATES
 #endif

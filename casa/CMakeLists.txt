@@ -18,15 +18,19 @@ JsonGram
  
 foreach (src ${parser_inputs})
     if (BISON_VERSION VERSION_LESS 3.0)
-        BISON_TARGET (${src} Json/${src}.yy ${CMAKE_CURRENT_BINARY_DIR}/${src}.ycc COMPILE_FLAGS "-y -p ${src}")
+        set(EXTRA_BISON_FLAGS "-p ${src}")
     else()
-        BISON_TARGET (${src} Json/${src}.yy ${CMAKE_CURRENT_BINARY_DIR}/${src}.ycc COMPILE_FLAGS "-y -Dapi.prefix={${src}} --warnings=no-yacc")
+        set(EXTRA_BISON_FLAGS "-Dapi.prefix={${src}}")
     endif()
+    BISON_TARGET (${src} Json/${src}.yy ${CMAKE_CURRENT_BINARY_DIR}/${src}.ycc COMPILE_FLAGS "${EXTRA_BISON_FLAGS}")
     FLEX_TARGET (${src} Json/${src}.ll ${CMAKE_CURRENT_BINARY_DIR}/${src}.lcc COMPILE_FLAGS "-P${src}")
 endforeach (src)
 
 include_directories (${CMAKE_CURRENT_BINARY_DIR})
 
+# Bison creates unused variables; disable compiler warning, but only for the relevant file
+set_source_files_properties(
+    Json/JsonParser.cc PROPERTIES COMPILE_OPTIONS "-Wno-unused-but-set-variable")
 
 # Define the bfiles to build.
 set (buildfiles
@@ -43,7 +47,6 @@ Arrays/AxesMapping.cc
 Arrays/AxesSpecifier.cc
 Arrays/ExtendSpecifier.cc
 Arrays/IPosition.cc
-#Arrays/IPosition2.cc
 Arrays/MaskArrMath2.cc
 Arrays/Matrix2Math.cc
 Arrays/Matrix_tmpl.cc
@@ -211,13 +214,11 @@ System/PGPlotterInterface.cc
 System/PGPlotterNull.cc
 System/ProgressMeter.cc
 Utilities/BitVector.cc
-Utilities/CountedPtr2.cc
 Utilities/Compare.cc
 Utilities/CompositeNumber.cc
 Utilities/Copy2.cc
 Utilities/DataType.cc
 Utilities/DynBuffer.cc
-Utilities/Fallible2.cc
 Utilities/MUString.cc
 Utilities/Precision.cc
 Utilities/RecordTransformable.cc
@@ -614,8 +615,6 @@ Utilities/Compare.tcc
 Utilities/CompositeNumber.h
 Utilities/Copy.h
 Utilities/Copy.tcc
-Utilities/CountedPtr.h
-Utilities/CountedPtr.tcc
 Utilities/COWPtr.h
 Utilities/COWPtr.tcc
 Utilities/DataType.h
@@ -649,7 +648,68 @@ install (FILES ${top_level_headers}
 DESTINATION include/casacore/casa
 )
 add_subdirectory (test ${EXCL_ALL})
-foreach (casa_module Arrays BasicMath BasicSL Containers
+foreach (casa_module BasicMath BasicSL Containers
      Exceptions HDF5 Inputs IO Json Logging OS Quanta System Utilities)
   add_subdirectory (${casa_module}/test ${EXCL_ALL})
 endforeach (casa_module)
+
+set (unittestfiles
+  Arrays/test/tAllocator.cc
+  Arrays/test/tArray.cc
+  Arrays/test/tArrayAccessor.cc
+  Arrays/test/tArrayBase.cc
+  Arrays/test/tArrayExceptionHandling.cc
+  Arrays/test/tArrayIter.cc
+  Arrays/test/tArrayIter1.cc
+  Arrays/test/tArrayIteratorSTL.cc
+  Arrays/test/tArrayLogical.cc
+  Arrays/test/tArrayMath.cc
+  Arrays/test/tArrayMathTransform.cc
+  Arrays/test/tArrayOperations.cc
+  Arrays/test/tArrayOpsDiffShapes.cc
+  Arrays/test/tArrayPartMath.cc
+  Arrays/test/tArrayPosIter.cc
+  Arrays/test/tArrayStr.cc
+  Arrays/test/tArrayUtil.cc
+  Arrays/test/tAxesSpecifier.cc
+  Arrays/test/tBoxedArrayMath.cc
+  Arrays/test/tConvertArray.cc
+  Arrays/test/tCpp11Features.cc
+  Arrays/test/tCube.cc
+  Arrays/test/tDiagonal.cc
+  Arrays/test/tExtendSpecifier.cc
+  Arrays/test/tIPosition.cc
+  Arrays/test/tLinAlgebra.cc
+  Arrays/test/tMaskArrExcp.cc
+  Arrays/test/tMaskArrIO.cc
+  Arrays/test/tMaskArrLogi.cc
+  Arrays/test/tMaskArrMath0.cc
+  Arrays/test/tMaskArrMath1.cc
+  Arrays/test/tMaskArrMath2.cc
+  Arrays/test/tMaskedArray.cc
+  Arrays/test/tMatrix.cc
+  Arrays/test/tMatrixMath.cc
+  Arrays/test/tMedianSmooth.cc
+  Arrays/test/tSlice.cc
+  Arrays/test/tSlicer.cc
+  Arrays/test/tSlidingArrayMath.cc
+  Arrays/test/tStringArray.cc
+  Arrays/test/tVector.cc
+  Arrays/test/tVectorSTLIterator.cc
+  BasicSL/test/tString.cc
+)
+
+find_package(Boost 1.73 COMPONENTS unit_test_framework)
+if(Boost_FOUND)
+	include_directories(${Boost_INCLUDE_DIR})
+
+	add_executable (unittests ${unittestfiles})
+	add_pch_support(unittests)
+  target_link_libraries(unittests
+    PRIVATE
+      casa_casa
+      Boost::unit_test_framework
+  )
+  add_test (unittests ${CMAKE_SOURCE_DIR}/cmake/cmake_assay ./unittests)
+	add_dependencies(check unittests)
+endif(Boost_FOUND)

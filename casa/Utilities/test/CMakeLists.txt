@@ -7,12 +7,10 @@ tBitVector
 tCompare
 tCompositeNumber
 tCopy
-tCountedPtr
 tCOWPtr
 tDataType
 tDefaultValue
 tDynBuffer
-tFallible
 tGenSort
 tLinearSearch
 tPrecision

@@ -97,30 +97,24 @@ class UvwFile {
   /**
    * Create a new UVW file on disk with the given filename.
    */
-  static UvwFile CreateNew(const std::string& filename) {
-    return UvwFile(filename);
-  }
+  static UvwFile CreateNew(const std::string& filename) { return UvwFile(filename); }
 
   /**
    * Open an already existing UVW file from disk with the given filename.
    */
-  static UvwFile OpenExisting(const std::string& filename) {
-    return UvwFile(filename, true);
-  }
+  static UvwFile OpenExisting(const std::string& filename) { return UvwFile(filename, true); }
 
   /**
    * Write a single row to the column. This has to be done in a reasonable
    * order; see the class description.
    * @param row denotes the row in the Casacore measurement set to be read.
    */
-  void WriteUvw(uint64_t row, size_t antenna1, size_t antenna2,
-                const double* uvw) {
+  void WriteUvw(uint64_t row, size_t antenna1, size_t antenna2, const double* uvw) {
     assert(file_.IsOpen());
     if (row > n_rows_) {
-      throw std::runtime_error(
-          "Uvw data must be written in order (writing row " +
-          std::to_string(row) + ", after writing " + std::to_string(n_rows_) +
-          " rows)");
+      throw std::runtime_error("Uvw data must be written in order (writing row " +
+                               std::to_string(row) + ", after writing " + std::to_string(n_rows_) +
+                               " rows)");
     }
     // The row/block is zero when there's not yet a full block written.
     if (rows_per_block_ == 0) {
@@ -130,8 +124,7 @@ class UvwFile {
         n_antennas_ = std::max(antenna1, antenna2) + 1;
         block_uvws_.resize(n_antennas_, kUnsetPosition);
         block_uvws_[reference_antenna_] = {0.0, 0.0, 0.0};
-      } else if (antenna1 == reference_antenna_ &&
-                 antenna2 == start_antenna_2_) {
+      } else if (antenna1 == reference_antenna_ && antenna2 == start_antenna_2_) {
         // This baseline is the first baseline of a new block, so the block size
         // can be determined
         rows_per_block_ = n_rows_;
@@ -140,6 +133,7 @@ class UvwFile {
         ActivateBlock(1);
       } else {
         n_antennas_ = std::max({antenna1 + 1, antenna2 + 1, n_antennas_});
+        block_uvws_.resize(n_antennas_, kUnsetPosition);
       }
     } else {
       const uint64_t block = row / rows_per_block_;
@@ -158,21 +152,31 @@ class UvwFile {
         // baseline = a2 - a1. Given a1:
         // a2 = baseline + a1
         const std::array<double, 3> ant1_uvw = block_uvws_[antenna1];
-        const std::array<double, 3> ant2_uvw{
-            uvw[0] + ant1_uvw[0], uvw[1] + ant1_uvw[1], uvw[2] + ant1_uvw[2]};
+        const std::array<double, 3> ant2_uvw{uvw[0] + ant1_uvw[0], uvw[1] + ant1_uvw[1],
+                                             uvw[2] + ant1_uvw[2]};
         StoreOrCheck(antenna2, ant2_uvw);
       } else if (IsSet(antenna2)) {
         // baseline = a2 - a1. Given a2:
         // a1 = a2 - baseline
         const std::array<double, 3> ant2_uvw = block_uvws_[antenna2];
-        const std::array<double, 3> ant1_uvw{
-            ant2_uvw[0] - uvw[0], ant2_uvw[1] - uvw[1], ant2_uvw[2] - uvw[2]};
+        const std::array<double, 3> ant1_uvw{ant2_uvw[0] - uvw[0], ant2_uvw[1] - uvw[1],
+                                             ant2_uvw[2] - uvw[2]};
         StoreOrCheck(antenna1, ant1_uvw);
       } else {
         throw std::runtime_error(
             "Baselines are written in a non-ordered way: they need to be "
             "ordered either by antenna 1 or by antenna 2");
       }
+    } else {
+      // In the special case of a file with only auto-correlations, the
+      // positions of the antennas can not be established in this case, it's
+      // also not necessary, because a zero uvw can be returned for
+      // auto-correlations. However, it will cause StoreOrCheck() to be
+      // never called, and therefore the block is never written to the file, and
+      // upon read the nr. of rows can not be determined. So, if this is an
+      // auto-correlation that has not yet been written, mark the block as
+      // changed so it gets written.
+      block_is_changed_ = block_is_changed_ || !IsSet(antenna1);
     }
     n_rows_ = std::max(n_rows_, row + 1);
   }
@@ -185,11 +189,11 @@ class UvwFile {
   void ReadUvw(uint64_t row, size_t antenna1, size_t antenna2, double* uvw) {
     assert(file_.IsOpen());
     if (row >= n_rows_ || antenna1 >= n_antennas_ || antenna2 >= n_antennas_) {
-      throw std::runtime_error(
-          "Invalid read for Uvw data: row " + std::to_string(row) +
-          ", baseline (" + std::to_string(antenna1) + ", " +
-          std::to_string(antenna2) + ") was requested. File has only " +
-          std::to_string(n_rows_) + " rows.");
+      throw std::runtime_error("Invalid read for Uvw data: row " + std::to_string(row) +
+                               ", baseline (" + std::to_string(antenna1) + ", " +
+                               std::to_string(antenna2) + ") was requested. File has only " +
+                               std::to_string(n_rows_) + " rows with " +
+                               std::to_string(n_antennas_) + " antennas.");
     }
     if (rows_per_block_ != 0) {
       const uint64_t block = row / rows_per_block_;
@@ -202,9 +206,21 @@ class UvwFile {
 
   void Close() {
     if (file_.IsOpen()) {
+      // This handles two special cases: i) if only one block of visibilities
+      // is written, no repetition of baseline would have been identified yet.
+      // In that case, we now know the block size. ii) in case only a single
+      // auto-correlation (one antenna) is written without any
+      // cross-correlations, the compressed file will remain empty. We then have
+      // to identify how many rows are really in the MS, which is done by
+      // setting rows_per_block_ to the nr of rows. When reading such an MS, the
+      // fact that n_antennas_ == 1 is then a trigger to use rows_per_block_ as
+      // nrows, instead of the size of the compressed file.
       if (rows_per_block_ == 0) {
         rows_per_block_ = n_rows_;
         n_antennas_ = block_uvws_.size();
+        WriteHeader();
+      } else if (n_antennas_ == 1) {
+        rows_per_block_ = n_rows_;
         WriteHeader();
       }
       if (block_is_changed_) {
@@ -222,8 +238,7 @@ class UvwFile {
    * Create a new file on disk.
    */
   UvwFile(const std::string& filename)
-      : file_(BufferedColumnarFile::CreateNew(filename, kHeaderSize,
-                                              sizeof(double) * 3)) {}
+      : file_(BufferedColumnarFile::CreateNew(filename, kHeaderSize, sizeof(double) * 3)) {}
 
   /**
    * Open an existing file from disk. The last parameter is a dummy
@@ -235,13 +250,14 @@ class UvwFile {
     active_block_ = std::numeric_limits<uint64_t>::max();
     if (n_antennas_ > 1) {
       if (file_.NRows() % (n_antennas_ - 1) != 0) {
-        throw std::runtime_error(
-            "Uvw file has an incorrect number of rows (" +
-            std::to_string(file_.NRows()) + ", expecting multiple of " +
-            std::to_string(n_antennas_ - 1) + "): file corrupted?");
+        throw std::runtime_error("Uvw file has an incorrect number of rows (" +
+                                 std::to_string(file_.NRows()) + ", expecting multiple of " +
+                                 std::to_string(n_antennas_ - 1) + "): file corrupted?");
       }
       const uint64_t n_blocks = file_.NRows() / (n_antennas_ - 1);
       n_rows_ = n_blocks * rows_per_block_;
+    } else if (n_antennas_ == 1) {
+      n_rows_ = rows_per_block_;
     }
     if (n_rows_ > 0 && n_antennas_ <= reference_antenna_)
       throw std::runtime_error(
@@ -263,14 +279,13 @@ class UvwFile {
     if (IsSet(antenna)) {
       if (!AreNear(block_uvws_[antenna], antenna_uvw)) {
         std::ostringstream msg;
-        msg << "Inconsistent UVW value written for antenna " << antenna
-            << ": old value is " << UvwAsString(block_uvws_[antenna])
-            << ", new value is " << UvwAsString(antenna_uvw) << ".";
+        msg << "Inconsistent UVW value written for antenna " << antenna << ": old value is "
+            << UvwAsString(block_uvws_[antenna]) << ", new value is " << UvwAsString(antenna_uvw)
+            << ".";
         throw std::runtime_error(msg.str());
       }
     } else {
-      if (block_uvws_.size() <= antenna)
-        block_uvws_.resize(antenna + 1, kUnsetPosition);
+      if (block_uvws_.size() <= antenna) block_uvws_.resize(antenna + 1, kUnsetPosition);
       block_uvws_[antenna] = antenna_uvw;
       block_is_changed_ = true;
     }
@@ -293,9 +308,8 @@ class UvwFile {
       block_uvws_.clear();
       for (size_t antenna = 0; antenna != n_antennas_; ++antenna) {
         if (antenna != reference_antenna_) {
-          const uint64_t row = antenna < reference_antenna_
-                                   ? block_start_row + antenna
-                                   : block_start_row + antenna - 1;
+          const uint64_t row = antenna < reference_antenna_ ? block_start_row + antenna
+                                                            : block_start_row + antenna - 1;
           std::array<double, 3>& uvw = block_uvws_.emplace_back();
           file_.Read(row, 0, uvw.data(), 3);
         } else {
@@ -314,9 +328,8 @@ class UvwFile {
     const uint64_t block_start_row = (n_antennas_ - 1) * active_block_;
     for (size_t antenna = 0; antenna != n_antennas_; ++antenna) {
       if (antenna != reference_antenna_) {
-        const uint64_t row = antenna < reference_antenna_
-                                 ? block_start_row + antenna
-                                 : block_start_row + antenna - 1;
+        const uint64_t row = antenna < reference_antenna_ ? block_start_row + antenna
+                                                          : block_start_row + antenna - 1;
         file_.Write(row, 0, block_uvws_[antenna].data(), 3);
       }
     }
@@ -346,8 +359,7 @@ class UvwFile {
   }
 
   bool IsSet(size_t antenna) const {
-    return block_uvws_.size() > antenna &&
-           block_uvws_[antenna] != kUnsetPosition;
+    return block_uvws_.size() > antenna && block_uvws_[antenna] != kUnsetPosition;
   }
   static bool AreNear(std::array<double, 3> a, std::array<double, 3> b) {
     return AreNear(a[0], b[0]) && AreNear(a[1], b[1]) && AreNear(a[2], b[2]);
@@ -371,9 +383,9 @@ class UvwFile {
    */
   constexpr static size_t kHeaderSize = 32;
   constexpr static const char kMagicHeaderTag[8] = "Uvw-col";
-  constexpr static std::array<double, 3> kUnsetPosition = {
-      std::numeric_limits<double>::max(), std::numeric_limits<double>::max(),
-      std::numeric_limits<double>::max()};
+  constexpr static std::array<double, 3> kUnsetPosition = {std::numeric_limits<double>::max(),
+                                                           std::numeric_limits<double>::max(),
+                                                           std::numeric_limits<double>::max()};
   BufferedColumnarFile file_;
   /**
    * Number of rows in the Uvw column. It is increased when writing a new

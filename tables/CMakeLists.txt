@@ -12,15 +12,23 @@ TableGram
 # while %pure_parser should be removed from the .yy file.
 foreach (src ${parser_inputs})
     if (BISON_VERSION VERSION_LESS 3.0)
-        BISON_TARGET (${src} TaQL/${src}.yy
-        ${CMAKE_CURRENT_BINARY_DIR}/${src}.ycc COMPILE_FLAGS "-y -p ${src}")
+        set(EXTRA_BISON_FLAGS "-p ${src}")
     else()
-        BISON_TARGET (${src} TaQL/${src}.yy
-        ${CMAKE_CURRENT_BINARY_DIR}/${src}.ycc COMPILE_FLAGS "-y -Dapi.prefix={${src}} --warnings=no-yacc")
+        set(EXTRA_BISON_FLAGS "-Dapi.prefix={${src}}")
     endif()
+    BISON_TARGET (${src} TaQL/${src}.yy ${CMAKE_CURRENT_BINARY_DIR}/${src}.ycc COMPILE_FLAGS "${EXTRA_BISON_FLAGS}")
     FLEX_TARGET (${src} TaQL/${src}.ll ${CMAKE_CURRENT_BINARY_DIR}/${src}.lcc COMPILE_FLAGS "-P${src}")
 endforeach (src)
 
+# Bison creates unused variables; disable compiler warning, but only for the relevant files
+set_source_files_properties(
+    TaQL/RecordGram.cc
+    TaQL/TableGram.cc
+    PROPERTIES COMPILE_OPTIONS "-Wno-unused-but-set-variable")
+
+if(BUILD_SISCO)
+    find_package(LibDeflate 1.19 REQUIRED)
+endif(BUILD_SISCO)
 
 include_directories (${CMAKE_CURRENT_BINARY_DIR})
 
@@ -42,7 +50,7 @@ else(BUILD_DYSCO)
   set(DYSCOSTMAN_LIBRARIES)
 endif(BUILD_DYSCO)
 
-add_library (casa_tables
+set(CASA_TABLES_FILES
 Tables/ArrayColumnBase.cc
 Tables/ArrayColumn_tmpl.cc
 Tables/ArrColData.cc
@@ -151,7 +159,6 @@ DataMan/TSMCubeBuff.cc
 DataMan/TSMCubeMMap.cc
 DataMan/TSMDataColumn.cc
 DataMan/TSMFile.cc
-DataMan/TSMIdColumn.cc
 DataMan/TSMOption.cc
 DataMan/TSMShape.cc
 DataMan/TiledCellStMan.cc
@@ -231,6 +238,15 @@ ${FLEX_TableGram_OUTPUTS}
 ${ADIOS2_SOURCES}
 ${DYSCOSTMAN_SOURCES}
 )
+if(BUILD_SISCO)
+  set(CASA_TABLES_FILES ${CASA_TABLES_FILES}
+    AlternateMans/Sisco.cc
+    AlternateMans/SiscoReader.cc
+    AlternateMans/SiscoStMan.cc
+    AlternateMans/SiscoWriter.cc)
+endif(BUILD_SISCO)
+
+add_library (casa_tables ${CASA_TABLES_FILES})
 
 set(top_level_headers
 DataMan.h
@@ -242,6 +258,10 @@ TaQL.h
 init_pch_support(casa_tables ${top_level_headers})
 
 target_link_libraries (casa_tables casa_casa ${CASACORE_ARCH_LIBS} ${DYSCOSTMAN_LIBRARIES} ${CASACORE_ADIOS_LIBRARY} ${CASACORE_MPI_LIBRARY})
+if(BUILD_SISCO)
+  target_link_libraries (casa_tables ${LibDeflate_LIBRARY})
+  target_include_directories(casa_tables PUBLIC ${LibDeflate_INCLUDE_DIR})
+endif(BUILD_SISCO)
 
 add_subdirectory (apps)
 
@@ -250,7 +270,6 @@ LIBRARY DESTINATION lib${LIB_SUFFIX}
 ARCHIVE DESTINATION lib${LIB_SUFFIX}
 LIBRARY PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE
 )
-
 install (FILES
 Tables/ArrColData.h
 Tables/ArrColDesc.h
@@ -341,16 +360,6 @@ DESTINATION include/casacore/tables/Tables
 )
 
 install (FILES
-AlternateMans/AntennaPairFile.h
-AlternateMans/AntennaPairStMan.h
-AlternateMans/AntennaPairStManColumn.h
-AlternateMans/BitPacking.h
-AlternateMans/BufferedColumnarFile.h
-AlternateMans/RowBasedFile.h
-AlternateMans/SimpleColumnarFile.h
-AlternateMans/StokesIStMan.h
-AlternateMans/StokesIStManColumn.h
-AlternateMans/UvwFile.h
 DataMan/BaseMappedArrayEngine.h
 DataMan/BaseMappedArrayEngine.tcc
 DataMan/BitFlagsEngine.h
@@ -435,6 +444,36 @@ ${ADIOS2_HEADERS}
 DESTINATION include/casacore/tables/DataMan
 )
 
+install(FILES
+  AlternateMans/AntennaPairFile.h
+  AlternateMans/AntennaPairStMan.h
+  AlternateMans/AntennaPairStManColumn.h
+  AlternateMans/BitPacking.h
+  AlternateMans/BufferedColumnarFile.h
+  AlternateMans/MorphingArray.h
+  AlternateMans/RowBasedFile.h
+  AlternateMans/SimpleColumnarFile.h
+  AlternateMans/StokesIConversions.h
+  AlternateMans/StokesIStMan.h
+  AlternateMans/StokesIStManColumn.h
+  AlternateMans/UvwFile.h
+  DESTINATION include/casacore/tables/AlternateMans
+)
+
+if(BUILD_SISCO)
+install(FILES
+  AlternateMans/BitFloat.h
+  AlternateMans/Deflate.h
+  AlternateMans/ShapesFileReader.h
+  AlternateMans/ShapesFileWriter.h
+  AlternateMans/Sisco.h
+  AlternateMans/SiscoReader.h
+  AlternateMans/SiscoStMan.h
+  AlternateMans/SiscoStManColumn.h
+  AlternateMans/SiscoWriter.h
+DESTINATION include/casacore/tables/AlternateMans)
+endif(BUILD_SISCO)
+
 install (FILES
 TaQL/ExprAggrNode.h
 TaQL/ExprAggrNodeArray.h
@@ -514,3 +553,22 @@ DESTINATION include/casacore/tables
 foreach (casa_module Tables AlternateMans DataMan TaQL LogTables)
   add_subdirectory (${casa_module}/test ${EXCL_ALL})
 endforeach (casa_module)
+
+set (unittestfiles
+  TaQL/test/tTableParseUtil.cc
+)
+
+find_package(Boost 1.73 COMPONENTS unit_test_framework)
+if(Boost_FOUND)
+	include_directories(${Boost_INCLUDE_DIR})
+
+	add_executable (tablestests ${unittestfiles})
+	add_pch_support(tablestests)
+  target_link_libraries(tablestests
+    PRIVATE
+      casa_tables
+      Boost::unit_test_framework
+  )
+  add_test (tablestests ${CMAKE_SOURCE_DIR}/cmake/cmake_assay ./tablestests)
+	add_dependencies(check tablestests)
+endif(Boost_FOUND)
