@@ -274,8 +274,6 @@
 
 #define VERSION_ID "6-june-2012 pjt"
 
-#define private static
-
 #define CKMS 299792.458
 #define PI   3.141592653589793
 
@@ -344,22 +342,9 @@
 /*----------------------------------------------------------------------*/
 
 #define BUG(sev,a)   bug_c(sev,a)
-#define ERROR(sev,a) bug_c(sev,((void)sprintf a,message))
+#define ERROR(sev,a) bug_c(sev,((void)snprintf a,message))
 #define CHECK(x,a) if(x) { Sprintf a; bugv_c('f', "%s: %s", \
 					     message, errmsg_c (x)); }
-
-#define uvputvra_c(tno,name,value)   \
-	uvputvr_c(tno,H_BYTE,name,value,strlen(value))
-#define uvputvrj_c(tno,name,value,n) \
-	uvputvr_c(tno,H_INT2,name,(char *)(value),n)
-#define uvputvri_c(tno,name,value,n) \
-	uvputvr_c(tno,H_INT,name,(char *)(value),n)
-#define uvputvrr_c(tno,name,value,n) \
-	uvputvr_c(tno,H_REAL,name,(char *)(value),n)
-#define uvputvrd_c(tno,name,value,n) \
-	uvputvr_c(tno,H_DBLE,name,(char *)(value),n)
-#define uvputvrc_c(tno,name,value,n) \
-	uvputvr_c(tno,H_CMPLX,name,(char *)(value),n)
 
 #define VARLEN(var)  ( (var)->length / external_size[(var)->type] )
 #define VARTYPE(var) ( type_flag[(var)->type] )
@@ -536,21 +521,24 @@ static AMP noamp;
 static int first=TRUE;
 
 /* void uvputvr_c(); */
-private void uvinfo_chan(),uvinfo_variance(),uvbasant_c();
-private void uv_init(),uv_freeuv(),uv_free_select();
-private void uvread_defline(),uvread_init(),uvread_velocity(),uvread_flags();
-private void uvread_defvelline();
-private void uvread_updated_planet(),uvread_reference();
-private void uvread_updated_uvw(),uvread_preamble();
-private void uv_vartable_out(),uv_vartable_in();
-private void uvset_coord(),uvset_linetype(),uvset_planet();
-private void uvset_selection(),uvset_preamble();
-private void uv_addopers(),uv_override();
-private UV *uv_getuv();
-private VARIABLE *uv_mkvar(),*uv_locvar(),*uv_checkvar();
-private int uv_scan(),uvread_line(),uvread_select(),uvread_maxvis();
-private int uvread_shadowed(),uvread_match(),uvread_matchp();
-private double uv_getskyfreq();
+static void uvinfo_chan(UV *uv,double *data,int mode),uvinfo_variance(UV *uv,double *data),uvbasant_c(int baseline,int *i1,int *i2);
+static void uv_init(),uv_freeuv(UV *uv),uv_free_select(SELECT *sel);
+static void uvread_defline(int tno),uvread_init(int tno),uvread_velocity(UV *uv,LINE_INFO *line,float *data,
+			     int *flags,int nsize,LINE_INFO *actual),uvread_flags(UV *uv,VARIABLE *v,FLAGS *flag_info,int nchan);
+static void uvread_defvelline(UV* uv,LINE_INFO *line,WINDOW *win);
+static void uvread_updated_planet(UV *uv),uvread_reference(UV *uv, float *data, int *flags,int n);
+static void uvread_updated_uvw(UV *uv),uvread_preamble(UV *uv, double *preamble);
+static void uv_vartable_out(UV *uv),uv_vartable_in(UV *uv);
+static void uvset_coord(UV *uv, const char *type),uvset_linetype(LINE_INFO *line, const char *type, int n,
+			    double start,double width,double step),uvset_planet(UV *uv, double p1,double p2,double p3);
+static void uvset_selection(UV *uv, const char *type, int n),uvset_preamble(UV *uv, const char *type);
+static void uv_addopers(SELECT *sel,int type,int discard,double p1,double p2,const char *ps),uv_override(UV *uv);
+static UV *uv_getuv(int tno);
+static VARIABLE *uv_mkvar(int tno,char *name,int type),*uv_locvar(int tno,char *name),*uv_checkvar(int tno,char *varname,int type);
+static int uv_scan(UV *uv, VARIABLE *vt),uvread_line(UV *uv,LINE_INFO *line,float *data,
+			int nsize,int *flags,LINE_INFO *actual),uvread_select(UV *uv),uvread_maxvis(SELECT *sel);
+static int uvread_shadowed(UV *uv,double diameter),uvread_match(char *s1,char *s2, int len2),uvread_matchp(char *s1,char *s2, int len2);
+static double uv_getskyfreq(UV *uv,WINDOW *win);
 
 /************************************************************************/
 #ifdef TESTBED
@@ -759,7 +747,7 @@ void uvopen_c(int *tno,Const char *name,Const char *status)
     CHECK(iostat,(message,"Error accessing visdata for %s, in UVOPEN(old)",name));
 #ifdef MIR4
     /* figure out if to read old MIR3 or new MIR4 */
-#if true
+#if 1
       RDHDL_C(*tno,"vislen",&(uv->max_offset),hsize_c(uv->item));
 #else
       int old_vislen;
@@ -810,7 +798,7 @@ void uvopen_c(int *tno,Const char *name,Const char *status)
       int old_vislen;
       rdhdi_c(*tno,"vislen",&old_vislen,hsize_c(uv->item));
       if (old_vislen < 0) 
-	ERROR('f',(message,"Bad conversion MIR3<->MIR4 in UVOPEN: vislen=%d",old_vislen));
+	ERROR('f',(message,sizeof(message),"Bad conversion MIR3<->MIR4 in UVOPEN: vislen=%d",old_vislen));
       uv->offset = old_vislen;
     }
 #else
@@ -836,7 +824,7 @@ void uvopen_c(int *tno,Const char *name,Const char *status)
 /*									*/
 /*----------------------------------------------------------------------*/
 
-  } else ERROR('f',(message,"Status %s is not recognised by UVOPEN",status));
+  } else ERROR('f',(message,sizeof(message),"Status %s is not recognised by UVOPEN",status));
 }
 /************************************************************************/
 void uvclose_c(int tno)
@@ -939,7 +927,7 @@ void uvflush_c(int tno)
   CHECK(iostat,(message,"Error calling hflush, in UVFLSH"));
 }
 /************************************************************************/
-private void uv_init()
+static void uv_init()
 /*
   Initalise everything imaginable.
 ------------------------------------------------------------------------*/
@@ -978,7 +966,7 @@ private void uv_init()
 
 }
 /************************************************************************/
-private void uv_freeuv(UV *uv)
+static void uv_freeuv(UV *uv)
 /*
   Free a uv structure.
 ------------------------------------------------------------------------*/
@@ -1017,7 +1005,7 @@ private void uv_freeuv(UV *uv)
   free((char *)uv);
 }
 /************************************************************************/
-private void uv_free_select(SELECT *sel)
+static void uv_free_select(SELECT *sel)
 {
   OPERS *op;
   SELECT *fwd;
@@ -1038,7 +1026,7 @@ private void uv_free_select(SELECT *sel)
   }
 }
 /************************************************************************/
-private UV *uv_getuv(int tno)
+static UV *uv_getuv(int tno)
 /*
   Allocate a structure describing a uv file.
 ------------------------------------------------------------------------*/
@@ -1119,7 +1107,7 @@ private UV *uv_getuv(int tno)
   return(uv);
 }
 /************************************************************************/
-private void uv_vartable_out(UV *uv)
+static void uv_vartable_out(UV *uv)
 /*
   Write out a variable name table.
 ------------------------------------------------------------------------*/
@@ -1140,7 +1128,7 @@ private void uv_vartable_out(UV *uv)
   CHECK(iostat,(message,"Error closing vartable, in UVCLOSE(vartable_out)"));
 }
 /************************************************************************/
-private void uv_override(UV *uv)
+static void uv_override(UV *uv)
 /*
   Determine if a variable has a item of the same name. If there is one, then
   the value of that item overrides the value of the variable. In this case,
@@ -1187,16 +1175,16 @@ private void uv_override(UV *uv)
 	v->callno = 1;
       } else {
 	free(b);
-	ERROR('w',(message,"Cannot override variable %s, in UVOPEN",varname));
+	ERROR('w',(message,sizeof(message),"Cannot override variable %.64s, in UVOPEN",varname));
       }
     }
   }
-  if(iostat != -1) ERROR('f',(message,
+  if(iostat != -1) ERROR('f',(message,sizeof(message),
 	"Error %d when performing override checks, in UVOPEN",iostat));
   hdaccess_c(item,&iostat);
 }
 /************************************************************************/
-private void uv_vartable_in(UV *uv)
+static void uv_vartable_in(UV *uv)
 /*
   Scan the variable name table, to determine the names and types of the
   variables.
@@ -1218,7 +1206,7 @@ private void uv_vartable_in(UV *uv)
       case 'r':	type = H_REAL;	break;
       case 'd':	type = H_DBLE;	break;
       case 'c': type = H_CMPLX;	break;
-      default: ERROR('f',(message,"Bad type (%c) for variable %s",ctype,name));
+      default: ERROR('f',(message,sizeof(message),"Bad type (%c) for variable %s",ctype,name));
     }
     (void)uv_mkvar(uv->tno,name,type);
   }
@@ -1226,7 +1214,7 @@ private void uv_vartable_in(UV *uv)
   uv->saved_nvar = uv->nvar;
 }
 /************************************************************************/
-private VARIABLE *uv_mkvar(int tno,char *name,int type)
+static VARIABLE *uv_mkvar(int tno,char *name,int type)
 /*
   Add an entry for a new variable.
 ------------------------------------------------------------------------*/
@@ -1242,7 +1230,7 @@ private VARIABLE *uv_mkvar(int tno,char *name,int type)
 
 /* Check that the variable has a good name. */
   if((int)strlen(name) > MAXNAM)
-    ERROR('f',(message,"The variable name %s is too long, in UVPUTVR",name));
+    ERROR('f',(message,sizeof(message),"The variable name %s is too long, in UVPUTVR",name));
 
 /* We are going to have to create it. */
 
@@ -1263,7 +1251,7 @@ private VARIABLE *uv_mkvar(int tno,char *name,int type)
   return(v);
 }
 /************************************************************************/
-private VARIABLE *uv_locvar(int tno,char *name)
+static VARIABLE *uv_locvar(int tno,char *name)
 /*
   Locate a variable from the hash table.
 ------------------------------------------------------------------------*/
@@ -1572,7 +1560,7 @@ void uvrdvr_c(int tno,int type,Const char *var,char *data,const char *def,int n)
 /* Give a fatal error message if there is a type mismatch. */
 
   if(!oktype)
-    ERROR('f',(message,"Type incompatiblity for variable %s, in UVRDVR",var));
+    ERROR('f',(message,sizeof(message),"Type incompatiblity for variable %s, in UVRDVR",var));
 
 /* Null terminate the data, if its a character string. */
 
@@ -1619,14 +1607,14 @@ void uvgetvr_c(int tno,int type,Const char *var,char *data,int n)
 
   v = uv_locvar(tno,(char *)var);
   if(v == NULL)
-    ERROR('f',(message,"Variable %s not found, in UVGETVR",var));
+    ERROR('f',(message,sizeof(message),"Variable %s not found, in UVGETVR",var));
   size = external_size[type];
   if( type != v->type )
-    ERROR('f',(message,"Variable %s has wrong type, in UVGETVR",var));
+    ERROR('f',(message,sizeof(message),"Variable %s has wrong type, in UVGETVR",var));
   if(v->buf == NULL)
-    ERROR('f',(message,"Variable %s currently has no value, in UVGETVR",var));
+    ERROR('f',(message,sizeof(message),"Variable %s currently has no value, in UVGETVR",var));
   if( (type == H_BYTE ? n < v->length + 1 : n*size != v->length) )
-    ERROR('f',(message,"Buffer for variable %s has wrong size, in UVGETVR (%d != %d)",
+    ERROR('f',(message,sizeof(message),"Buffer for variable %s has wrong size, in UVGETVR (%d != %d)",
 	       var,n*size,v->length));
 
 /* Copy the data. */
@@ -1720,13 +1708,13 @@ void uvputvr_c(int tno,int type,Const char *var,Const char *data,int n)
   char *in1,*in2;
 
   if(n <= 0){
-    ERROR('w',(message,"Variable %s has zero or negative size, in UVPUTVR",var));
+    ERROR('w',(message,sizeof(message),"Variable %s has zero or negative size, in UVPUTVR",var));
     return;
   }
   uv = uvs[tno];
   v = uv_mkvar(tno,(char *)var,type);
   if(v->type != type)
-    ERROR('f',(message,"Variable %s has changed type, in UVPUTVR",var));
+    ERROR('f',(message,sizeof(message),"Variable %s has changed type, in UVPUTVR",var));
   size = external_size[type];
 
 /* If the size of this variable has changed, write it out to the file. */
@@ -1822,7 +1810,7 @@ void uvtrack_c(int tno,Const char *name,Const char *switches)
 	      uv->flags |= UVF_COPY;				break;
     case ' ':							break;
     default:
-      ERROR('w',(message,"Unrecognised switch %c, in UVTRACK",*(switches-1)));
+      ERROR('w',(message,sizeof(message),"Unrecognised switch %c, in UVTRACK",*(switches-1)));
 								break;
   }
 }
@@ -1859,14 +1847,14 @@ int uvscan_c(int tno,Const char *var)
   uv = uvs[tno];
   if(*var){
     v = uv_locvar(tno,(char *)var);
-    if(v == NULL) ERROR('f',(message,"Variable %s not found, in UVSCAN",var));
+    if(v == NULL) ERROR('f',(message,sizeof(message),"Variable %s not found, in UVSCAN",var));
   } else v = NULL;
   uv->mark = uv->callno + 1;
   uv->flags &= ~(UVF_UPDATED | UVF_COPY);
   return( uv_scan(uv,v) );
 }
 /************************************************************************/
-private int uv_scan(UV *uv, VARIABLE *vt)
+static int uv_scan(UV *uv, VARIABLE *vt)
 /*
   Scan the UV data stream until we have all the data we desire.
   Inputs:
@@ -1907,10 +1895,10 @@ private int uv_scan(UV *uv, VARIABLE *vt)
       hreadi_c(uv->item,&v->flength,offset+UV_HDR_SIZE,H_INT_SIZE,&iostat);
       CHECK(iostat,(message,"Error reading a variable-length for %s, while UV scanning",v->name));
       if(v->flength <= 0)
-	ERROR('f',(message,"Variable %s has length of %d, when scanning",
+	ERROR('f',(message,sizeof(message),"Variable %s has length of %d, when scanning",
 			v->name,v->flength));
       if(v->flength % extsize)
-        ERROR('f',(message,
+        ERROR('f',(message,sizeof(message),
 	  "Non-integral no. elements in variable %s, when scanning",v->name));
       if(!(v->flags & UVF_OVERRIDE) || v->type != H_BYTE){
         v->length = v->flength;
@@ -1946,7 +1934,7 @@ private int uv_scan(UV *uv, VARIABLE *vt)
 /* Something is wrong. */
 
      default:
-      ERROR('f',(message,"Unrecognised record code %d, when scanning",*(s+2)));
+      ERROR('f',(message,sizeof(message),"Unrecognised record code %d, when scanning",*(s+2)));
     }
     if(changed){
       v->callno = uv->callno;
@@ -2265,7 +2253,7 @@ void uvsela_c(int tno,Const char *object,Const char *string,int datasel)
 /* Some unknown form of selection. */
 
   } else {
-    ERROR('w',(message,
+    ERROR('w',(message,sizeof(message),
 	"Unrecognised selection \"%s\" ignored, in UVSELA",object));
   }
 }
@@ -2529,8 +2517,8 @@ void uvselect_c(int tno,Const char *object,double p1,double p2,int datasel)
     }
     i1 = max(p1, p2) + 0.5;
     i2 = min(p1, p2) + 0.5;
-    if(i1 < 0 || i1 > MAXANT) ERROR('f',(message,"bad antennae %d",i1));
-    if(i2 < 0 || i2 > MAXANT) ERROR('f',(message,"bad antennae %d",i2));
+    if(i1 < 0 || i1 > MAXANT) ERROR('f',(message,sizeof(message),"bad antennae %d",i1));
+    if(i2 < 0 || i2 > MAXANT) ERROR('f',(message,sizeof(message),"bad antennae %d",i2));
     if(i1 == 0){
       for(i=0; i < MAXANT*(MAXANT+1)/2; i++)sel->ants[i] = discard;
     } else if(i2 == 0){
@@ -2543,12 +2531,12 @@ void uvselect_c(int tno,Const char *object,double p1,double p2,int datasel)
 /* Some unknown form of selection. */
 
   } else {
-    ERROR('w',(message,
+    ERROR('w',(message,sizeof(message),
 	"Unrecognised selection \"%s\" ignored, in UVSELECT",object));
   }
 }
 /************************************************************************/
-private void uv_addopers(SELECT *sel,int type,int discard,double p1,double p2,char *ps)
+static void uv_addopers(SELECT *sel,int type,int discard,double p1,double p2,const char *ps)
 {
   int n,i;
   OPERS *oper;
@@ -2636,7 +2624,7 @@ void uvset_c(int tno,Const char *object,Const char *type,
     else if(!strcmp(type,"runs"))
       uv->flags |= UVF_RUNS;
     else {
-      ERROR('f',(message,"Unrecognised flags mode \'%s\', in UVSET",type));
+      ERROR('f',(message,sizeof(message),"Unrecognised flags mode \'%s\', in UVSET",type));
     }
   } else if(!strcmp(object,"minsize2")) {
     uv->minsize2 = n;
@@ -2649,13 +2637,13 @@ void uvset_c(int tno,Const char *object,Const char *type,
     else if(!strcmp(type,"j"))
       uv->corr = uv_mkvar(tno,"corr", H_INT2 );
     else
-      ERROR('f',(message,"Unsupported correlation type %s, in UVSET",type));
+      ERROR('f',(message,sizeof(message),"Unsupported correlation type %s, in UVSET",type));
   } else {
-    ERROR('w',(message,"Unrecognised object \"%s\" ignored, in UVSET.",object));
+    ERROR('w',(message,sizeof(message),"Unrecognised object \"%s\" ignored, in UVSET.",object));
   }
 }
 /************************************************************************/
-private void uvset_preamble(UV *uv, char *type)
+static void uvset_preamble(UV *uv, const char *type)
 /*
   Set the preamble that the user wants to use.
 ------------------------------------------------------------------------*/
@@ -2669,12 +2657,12 @@ private void uvset_preamble(UV *uv, char *type)
     uv->presize = 3;
     if(!strcmp(type,"uvw/time/baseline"))uv->flags |= UVF_DOW;
     else if(strcmp(type,"uv/time/baseline")){
-      ERROR('f',(message,"Unsupported preamble \"%s\",in UVSET.",type));}
+      ERROR('f',(message,sizeof(message),"Unsupported preamble \"%s\",in UVSET.",type));}
   } else {
     n = 0;
     while(*type){
       if(n >= MAXPRE){
-	ERROR('f',(message,"Too many parameters in preamble \"%s\".",type));}
+	ERROR('f',(message,sizeof(message),"Too many parameters in preamble \"%s\".",type));}
 
 /* Get the variable name. */
 
@@ -2697,14 +2685,14 @@ private void uvset_preamble(UV *uv, char *type)
 	ok = (v == NULL || v->type == H_INT  || 
 			   v->type == H_REAL || v->type == H_DBLE);
       }
-      if(!ok){ERROR('f',(message,"Invalid preamble \"%s\".",type));}
+      if(!ok){ERROR('f',(message,sizeof(message),"Invalid preamble \"%s\".",type));}
       n++;
     }
     uv->presize = n;
   }
 }
 /************************************************************************/
-private void uvset_selection(UV *uv, char *type, int n)
+static void uvset_selection(UV *uv, const char *type, int n)
 /*
   Set the way the uvselect routine works.
 ------------------------------------------------------------------------*/
@@ -2714,11 +2702,11 @@ private void uvset_selection(UV *uv, char *type, int n)
   } else if(!strcmp(type,"window")){
     uv->apply_win = n > 0;
   } else {
-    ERROR('w',(message,"Unrecognised type %s ignored, in UVSET(amplitude)",type));
+    ERROR('w',(message,sizeof(message),"Unrecognised type %s ignored, in UVSET(amplitude)",type));
   }
 }
 /************************************************************************/
-private void uvset_planet(UV *uv, double p1,double p2,double p3)
+static void uvset_planet(UV *uv, double p1,double p2,double p3)
 /*
   Set the reference parameters for a planet, for scaling and rotation.
 ------------------------------------------------------------------------*/
@@ -2729,7 +2717,7 @@ private void uvset_planet(UV *uv, double p1,double p2,double p3)
   uv->need_planet = TRUE;
 }
 /************************************************************************/
-private void uvset_coord(UV *uv, char *type)
+static void uvset_coord(UV *uv, const char *type)
 /*
   Set the flags to do with the processing of uv coordinates.
 
@@ -2745,12 +2733,12 @@ private void uvset_coord(UV *uv, char *type)
 					uv->flags |=  UVF_WAVELENGTH; }
   else if(!strcmp(type,"nanosec")){	uv->flags &= ~UVF_WAVELENGTH; }
   else{
-     ERROR('w',(message,
+     ERROR('w',(message,sizeof(message),
 	"Unrecognised coordinate type \"%s\" ignored, in UVSET",type));
   }
 }
 /************************************************************************/
-private void uvset_linetype(LINE_INFO *line, char *type, int n, 
+static void uvset_linetype(LINE_INFO *line, const char *type, int n,
 			    double start,double width,double step)
 /*
   Decode the line type.
@@ -2791,14 +2779,13 @@ private void uvset_linetype(LINE_INFO *line, char *type, int n,
     line->n = n;
     line->start = start-1; line->width = width; line->step  = step;
   } else {
-    ERROR('w',(message,
+    ERROR('w',(message,sizeof(message),
       "Unrecognised line type \"%s\" ignored, in UVSET",type));
   }
 }
 
 /************************************************************************/
-int uvdim_c(tno)
-int tno;
+int uvdim_c(int tno) {
 /**uvdim - Number of channels.						*/
 /*&rjs                                                                  */
 /*:uv-i/o								*/
@@ -2813,7 +2800,6 @@ int tno;
     uvdim	Number of channels.                                     */
 /*--									*/
 /*----------------------------------------------------------------------*/
-{
   UV *uv;
   uv = uvs[tno];
   return(uv->actual_line.n);
@@ -2915,7 +2901,7 @@ void uvread_c(int tno,double *preamble,float *data,int *flags,int n,int *nread)
   if(uv->ref_line.linetype != LINE_NONE) uvread_reference(uv,data,flags,*nread);
 }
 /************************************************************************/
-private void uvread_preamble(UV *uv, double *preamble)
+static void uvread_preamble(UV *uv, double *preamble)
 /*
   Get the preamble associated with this record.
 ------------------------------------------------------------------------*/
@@ -3028,7 +3014,7 @@ void uvwread_c(int tno,float *data,int *flags,int n,int *nread)
   if(uv->ref_line.linetype != LINE_NONE) uvread_reference(uv,data,flags,*nread);
 }
 /************************************************************************/
-private void uvread_reference(UV *uv, float *data, int *flags,int n)
+static void uvread_reference(UV *uv, float *data, int *flags,int n)
 /*
   Divide the data by the reference line. If the reference is bad, then mark
   all the data as bad.
@@ -3055,7 +3041,7 @@ private void uvread_reference(UV *uv, float *data, int *flags,int n)
   }
 }
 /************************************************************************/
-private double uv_getskyfreq(UV *uv,WINDOW *win)
+static double uv_getskyfreq(UV *uv,WINDOW *win)
 /*
   This computes the sky frequency for a particular something.
 ------------------------------------------------------------------------*/
@@ -3134,7 +3120,7 @@ private double uv_getskyfreq(UV *uv,WINDOW *win)
   return(uv->skyfreq);
 }
 /************************************************************************/
-private void uvread_updated_planet(UV *uv)
+static void uvread_updated_planet(UV *uv)
 /*
   This determines the planet rotation and scaling factors.
 
@@ -3170,7 +3156,7 @@ private void uvread_updated_planet(UV *uv)
 }
 /************************************************************************/
 /* return 1 if record not selected, 0 if selected for output            */
-private int uvread_select(UV *uv)
+static int uvread_select(UV *uv)
 {
   int i,i1,i2,bl,pol,n,nants,inc,selectit,selprev,discard,binlo,binhi,on;
   float *point,pointerr,dra,ddec,seeing;
@@ -3197,7 +3183,7 @@ private int uvread_select(UV *uv)
       bl = *((float *)(uv->bl->buf)) + 0.5;
       uvbasant_c(bl,&i1,&i2);
       if(i1 < 1 || i2 > MAXANT){
-	ERROR('w',(message,"Discarded data with bad antenna numbers when selecting: (%d,%d) baseline number is %d\n",i1,i2,bl));
+	ERROR('w',(message,sizeof(message),"Discarded data with bad antenna numbers when selecting: (%d,%d) baseline number is %d\n",i1,i2,bl));
 	discard = TRUE;
       }else{
         discard = sel->ants[(i2*(i2-1))/2+i1-1];
@@ -3604,7 +3590,7 @@ endloop:
   return !selprev;
 }
 /************************************************************************/
-private int uvread_match(char *s1,char *s2, int length)
+static int uvread_match(char *s1,char *s2, int length)
 /*
     This matches two (source) names in upper case. The first name may contain 
     wildcards (just asterisks, not the full blown UNIX regex). The second string
@@ -3643,7 +3629,7 @@ private int uvread_match(char *s1,char *s2, int length)
   return *s1 == 0 && length == 0;
 }
 
-private int uvread_matchp(char *s1,char *s2, int len2)
+static int uvread_matchp(char *s1,char *s2, int len2)
 /*
     This matches two purposes in upper case. No asterisks allowed.
     The second string is not zero terminated. Used by select=purpose()
@@ -3721,7 +3707,7 @@ int uvchkshadow_c (int tno, double diameter_meters)
     return uvread_shadowed (uv, diameter_meters);
 }
 /************************************************************************/
-private int uvread_shadowed(UV *uv,double diameter)
+static int uvread_shadowed(UV *uv,double diameter)
 /*
     This determines if a particular baseline is shadowed.
 
@@ -3769,7 +3755,7 @@ private int uvread_shadowed(UV *uv,double diameter)
   return(0);
 }
 /************************************************************************/
-private void uvread_updated_uvw(UV *uv)
+static void uvread_updated_uvw(UV *uv)
 /*
   Update the table of vectors used to computer u,v,w.
 ------------------------------------------------------------------------*/
@@ -3810,7 +3796,7 @@ private void uvread_updated_uvw(UV *uv)
   uv->flags &= ~UVF_UPDATED_UVW;
 }
 /************************************************************************/
-private void uvread_defline(int tno)
+static void uvread_defline(int tno)
 /*
   Initialise everything, ready to start reading. In particular, this
   determines what variables are needed, makes sure they are there, and
@@ -3844,7 +3830,7 @@ private void uvread_defline(int tno)
   }
 }
 /************************************************************************/
-private void uvread_init(int tno)
+static void uvread_init(int tno)
 /*
   Initialise everything, ready to start reading. In particular, this
   determines what variables are needed, makes sure they are there, and
@@ -4093,7 +4079,7 @@ private void uvread_init(int tno)
 
 }
 /************************************************************************/
-private int uvread_maxvis(SELECT *sel)
+static int uvread_maxvis(SELECT *sel)
 /*
   Determine the maximum visibility number that the caller wants. If this
   cannot be determined, return 0.
@@ -4120,7 +4106,7 @@ private int uvread_maxvis(SELECT *sel)
   return(maxvis);
 }
 /************************************************************************/
-private VARIABLE *uv_checkvar(int tno,char *varname,int type)
+static VARIABLE *uv_checkvar(int tno,char *varname,int type)
 /*
   Make sure a particular variable is present, and make sure
   we track it. Return the pointer to this variable.
@@ -4134,16 +4120,16 @@ private VARIABLE *uv_checkvar(int tno,char *varname,int type)
   VARIABLE *v;
 
   v = uv_locvar(tno,varname);
-  if(v == NULL) ERROR('f',(message,
+  if(v == NULL) ERROR('f',(message,sizeof(message),
 	"Variable %s is missing, in UVREAD",varname));
-  else if(type != 0 && type != v->type)ERROR('f',(message,
+  else if(type != 0 && type != v->type)ERROR('f',(message,sizeof(message),
 	"Variable %s has the wrong data type, in UVREAD",varname));
-  else if(v->buf == NULL || v->length <= 0)ERROR('f',(message,
+  else if(v->buf == NULL || v->length <= 0)ERROR('f',(message,sizeof(message),
 	"Variable %s was not initialised before it was required, in UVREAD",varname));
   return(v);
 }
 /************************************************************************/
-private int uvread_line(UV *uv,LINE_INFO *line,float *data,
+static int uvread_line(UV *uv,LINE_INFO *line,float *data,
 			int nsize,int *flags,LINE_INFO *actual)
 /*
   Determine the desired line.
@@ -4283,7 +4269,7 @@ private int uvread_line(UV *uv,LINE_INFO *line,float *data,
   return(n);
 }
 /************************************************************************/
-private void uvread_velocity(UV *uv,LINE_INFO *line,float *data,
+static void uvread_velocity(UV *uv,LINE_INFO *line,float *data,
 			     int *flags,int nsize,LINE_INFO *actual)
 /*
   Calculate the velocity line type.
@@ -4436,7 +4422,7 @@ private void uvread_velocity(UV *uv,LINE_INFO *line,float *data,
   }
 }
 /************************************************************************/
-private void uvread_defvelline(UV* uv,LINE_INFO *line,WINDOW *win)
+static void uvread_defvelline(UV* uv,LINE_INFO *line,WINDOW *win)
 /*
   Determine a good, default, velocity line.
 
@@ -4486,7 +4472,7 @@ private void uvread_defvelline(UV* uv,LINE_INFO *line,WINDOW *win)
   }
 }
 /************************************************************************/
-private void uvread_flags(UV *uv,VARIABLE *v,FLAGS *flag_info,int nchan)
+static void uvread_flags(UV *uv,VARIABLE *v,FLAGS *flag_info,int nchan)
 /*
    Read in flagging information, and apply the amplitude flagging if needed.
 
@@ -4764,10 +4750,10 @@ void uvinfo_c(int tno,Const char *object,double *data)
   else if(!strcmp(object,"frequency"))  uvinfo_chan(uv,data,FREQ);
   else if(!strcmp(object,"sfreq"))	uvinfo_chan(uv,data,SFREQ);
   else
-    ERROR('f',(message,"Unrecognised object %s, in UVINFO",object));
+    ERROR('f',(message,sizeof(message),"Unrecognised object %s, in UVINFO",object));
 }
 /************************************************************************/
-private void uvinfo_variance(UV *uv,double *data)
+static void uvinfo_variance(UV *uv,double *data)
 /*
   Determine the variance of the first channel of the last data read with
   uvread.
@@ -4909,7 +4895,7 @@ private void uvinfo_variance(UV *uv,double *data)
   if(uv->pol != NULL && *((int*)(uv->pol->buf)) > 0) *data *= 0.5;
 }
 /************************************************************************/
-private void uvinfo_chan(UV *uv,double *data,int mode)
+static void uvinfo_chan(UV *uv,double *data,int mode)
 /*
 ------------------------------------------------------------------------*/
 {
@@ -5054,7 +5040,7 @@ private void uvinfo_chan(UV *uv,double *data,int mode)
 
 enum { MAXIANT = 2048 };
 
-private void uvbasant_c(int baseline,int *i1,int *i2)
+static void uvbasant_c(int baseline,int *i1,int *i2)
 {
   int mant;
   *i2 = baseline;

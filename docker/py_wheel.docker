@@ -1,4 +1,4 @@
-FROM quay.io/pypa/manylinux2014_x86_64
+FROM quay.io/pypa/manylinux_2_28_x86_64
 
 # how many threads to use for compiling
 ARG THREADS=4
@@ -7,25 +7,29 @@ ARG THREADS=4
 ARG PYMAJOR
 ARG PYMINOR
 
-ENV TARGET cp${PYMAJOR}${PYMINOR}-cp${PYMAJOR}${PYMINOR}
+ENV TARGET=cp${PYMAJOR}${PYMINOR}-cp${PYMAJOR}${PYMINOR}
 
 # boost version
-ENV BOOSTMAJOR 85
-ENV BOOSTMINOR 0
-ENV BOOST 1.${BOOSTMAJOR}.${BOOSTMINOR}
-ENV BOOST_ 1_${BOOSTMAJOR}_${BOOSTMINOR}
+ENV BOOSTMAJOR=91
+ENV BOOSTMINOR=0
+ENV BOOST=1.${BOOSTMAJOR}.${BOOSTMINOR}
+ENV BOOST_=1_${BOOSTMAJOR}_${BOOSTMINOR}
+
+# libdeflate version
+ENV LIBDEFLATE=1.25
 
 # where do we epect casacore data build time and runtime
-ENV CASACORE_DATA /usr/share/casacore/data
+ENV CASACORE_DATA=/usr/share/casacore/data
 
 # install rpms
 RUN yum install -y flex cfitsio-devel blas-devel lapack-devel ncurses-devel readline-devel fftw-devel wcslib-devel gsl-devel
 
 # download other source code
 WORKDIR /tmp
-RUN curl -L http://www.iausofa.org/2015_0209_F/sofa_f-20150209_a.tar.gz --output /tmp/sofa.tgz
-RUN curl -L ftp://ftp.astron.nl/outgoing/Measures/WSRT_Measures.ztar --output /tmp/measures.tgz
-RUN curl -L https://downloads.sourceforge.net/project/boost/boost/${BOOST}/boost_${BOOST_}.tar.bz2 --output /tmp/boost.tar.bz2
+RUN curl -L http://www.iausofa.org/s/sofa_f-20231011tar.gz --output /tmp/sofa.tgz
+RUN curl -L https://iers.astron.nl/WSRT_Measures.ztar --output /tmp/measures.tgz
+RUN curl -L https://archives.boost.io/release/${BOOST}/source/boost_${BOOST_}.tar.bz2 --output /tmp/boost.tar.bz2
+RUN curl -L https://github.com/ebiggers/libdeflate/releases/download/v${LIBDEFLATE}/libdeflate-${LIBDEFLATE}.tar.gz --output /tmp/libdeflate.tgz
 
 RUN mkdir /build
 WORKDIR /build
@@ -37,9 +41,8 @@ RUN tar zxvf /tmp/measures.tgz
 # install and configure sofa and measures
 WORKDIR /build
 RUN tar zxvf /tmp/sofa.tgz
-WORKDIR /build/sofa/20150209_a/f77/src
+WORKDIR /build/sofa/20231011/f77/src
 RUN make -j${THREADS}
-
 
 # setup boost
 WORKDIR /build
@@ -53,6 +56,14 @@ RUN ./bootstrap.sh --prefix=/opt/boost \
 RUN ./b2 -j${THREADS} \
     cxxflags="-fPIC -I/opt/python/${TARGET}/include/python${PYMAJOR}.${PYMINOR}/" \
     link=static,shared install
+
+# setup libdeflate
+WORKDIR /build
+RUN tar zxvf /tmp/libdeflate.tgz
+WORKDIR /build/libdeflate-${LIBDEFLATE}/build
+RUN cmake .. -DCMAKE_INSTALL_PREFIX=/opt/libdeflate
+RUN make -j${THREADS}
+RUN make install
 
 # casacore wants numpy. Do not take oldest_supported_numpy, because we want numpy 2.0 compatibility
 RUN /opt/python/${TARGET}/bin/pip install numpy
@@ -69,6 +80,7 @@ RUN cmake .. \
     -DPython3_EXECUTABLE=/opt/python/${TARGET}/bin/python3 \
     -DPython3_LIBRARY=/opt/boost/lib/libboost_python${PYMAJOR}${PYMINOR}.so \
     -DPython3_INCLUDE_DIR=/opt/python/${TARGET}/include/python${PYMAJOR}.${PYMINOR}/ \
+    -DLibDeflate_ROOT_DIR=/opt/libdeflate \
     -DSOFA_ROOT_DIR=/build \
     -DBUILD_TESTING=OFF \
     -DDATA_DIR=${CASACORE_DATA} \
