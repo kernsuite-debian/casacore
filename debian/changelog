@@ -1,3 +1,22 @@
+casacore (3.8.2-1kern1) resolute; urgency=medium
+
+  [ Athanaseus Javas Ramaila ]
+  * New upstream release 3.8.2
+  * Build for resolute
+  * Bump SOVERSION 8 -> 9: rename libcasa-*8 packages to libcasa-*9
+  * Build-depend on libdeflate-dev (>= 1.19), now required by casacore 3.8
+  * Build-depend on liberfa-dev to enable the tIAU2000App measures
+    regression test (test-only, no runtime dependency)
+  * Drop libatlas-base-dev build-dep (ATLAS removed from Ubuntu 26.04)
+  * Disable Loose-some-tests-tFFTServer-tests.patch: upstream reformatted
+    the tests and loosened the tFFTServer tolerance itself
+  * Disable Make-the-check-for-NFS-a-bit-more-portable-BSD.patch: superseded
+    by upstream's own platform handling in casa/OS/Directory.cc
+  * Disable Fix-compilation-for-GNU-Hurd.patch: no longer applies to
+    casa/OS/Path.cc and KERN does not target Hurd
+
+ -- KERN packaging <packaging@kernsuite.info>  Sat, 28 Nov 2026 12:00:00 +0200
+
 casacore (3.7.1-1kern1) noble; urgency=medium
 
   [ Athanaseus Javas Ramaila ]

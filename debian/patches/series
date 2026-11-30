@@ -4,9 +4,9 @@ Disable-class-and-collaboration-graph-generation.patch
 Disable-Known-Test-Failures.patch
 Disable-Known-Test-Failures2.patch
 Disable-Known-Test-Failures3.patch
-Loose-some-tests-tFFTServer-tests.patch
-Make-the-check-for-NFS-a-bit-more-portable-BSD.patch
+#Loose-some-tests-tFFTServer-tests.patch
+#Make-the-check-for-NFS-a-bit-more-portable-BSD.patch
 Enable-hostinfo-for-kFreeBSD.patch
-Fix-compilation-for-GNU-Hurd.patch
+#Fix-compilation-for-GNU-Hurd.patch
 #Fall-back-to-older-cmake-functions-to-find-Python-3.patch
 #Use-python3-in-bang-path-of-test-utilities.patch
