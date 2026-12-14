@@ -1,0 +1,24 @@
+Description: Fix Path::addDirectory for a table stored inside its parent
+ The conversion from casacore's String::before() to std::string::substr()
+ (casacore 3.8) turned oName.before(n) into oName.substr(n), which returns
+ the part after n instead of the part before it. For a reference table
+ stored as a subtable of its parent (e.g. MSIter's MS/SORTED_TABLE) the
+ parent name then resolves to "/SORTED_TABLE" instead of the MS, so
+ reopening it fails with "Table /SORTED_TABLE does not exist". This
+ breaks casarest's lwimager and anything else using MSIter with a
+ stored sort.
+Author: KERN packaging <packaging@kernsuite.info>
+Forwarded: no
+Last-Update: 2026-12-01
+---
+--- a/casa/OS/Path.cc
++++ b/casa/OS/Path.cc
+@@ -508,7 +508,7 @@ String Path::addDirectory(const String&
+       String oName(otherName);
+       Int oleng = oName.length();
+       if (oleng >= leng + 2 && '/' + tName.substr(0, leng) == oName.substr(oleng - leng - 1)) {
+-        return oName.substr(oleng - leng - 1);
++        return oName.substr(0, oleng - leng - 1);
+       }
+     }
+   }

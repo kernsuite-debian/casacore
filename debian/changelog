@@ -1,3 +1,10 @@
+casacore (3.8.2-2kern1) resolute; urgency=medium
+
+  [ Athanaseus Javas Ramaila ]
+  * Fix Path::addDirectory for subtables, which broke lwimager.
+
+ -- KERN packaging <packaging@kernsuite.info>  Tue, 01 Dec 2026 23:56:21 +0200
+
 casacore (3.8.2-1kern1) resolute; urgency=medium
 
   [ Athanaseus Javas Ramaila ]
